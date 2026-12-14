@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>內隱聯結測驗 IAT Bias Measure</title>
+<style>
+:root{--bg:#141021;--panel:#1f1833;--panel2:#292040;--ink:#f1ecfb;--mut:#b3a6d6;--acc:#c4a6ff;--acc2:#ffd166;--line:#3d3160;--bad:#f87171;--ok:#4ade80}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;background:radial-gradient(900px 500px at 85% -10%,#37265e,transparent),var(--bg);color:var(--ink)}
+.wrap{max-width:1060px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:clamp(26px,5vw,42px);margin:.2em 0}.sub{color:var(--mut);line-height:1.65}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.stage{min-height:250px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:16px;text-align:center;position:relative}
+.labels{display:flex;justify-content:space-between;width:100%;font-weight:800;font-size:clamp(15px,3.4vw,21px);line-height:1.45}
+.labels .l{text-align:left;color:#8fd0ff}.labels .r{text-align:right;color:var(--acc2)}
+#stim{font-size:clamp(40px,10vw,72px);font-weight:900;margin:18px 0 6px}
+#feedback{height:30px;font-size:24px;font-weight:900}
+.resp{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+button{font:inherit;cursor:pointer;border-radius:12px;border:1px solid var(--line);background:#33265a;color:var(--ink);padding:12px 14px;font-weight:700}
+button:hover{filter:brightness(1.18)}.resp button{padding:18px;font-size:17px}.resp small{display:block;color:var(--mut);font-size:12px}
+.primary{background:var(--acc);color:#221040;border-color:transparent}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.row label{color:var(--mut);font-size:14px}
+select{background:#33265a;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}input[type=range]{accent-color:var(--acc)}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}
+.stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.stat div{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px}
+.stat b{font-size:24px;display:block}.stat span{color:var(--mut);font-size:12px}
+canvas{width:100%;height:230px;background:#181130;border:1px solid var(--line);border-radius:12px}
+.bar{height:8px;background:#0d0a1a;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc);width:0;transition:width .2s}
+.note{color:var(--mut);font-size:13px;line-height:1.7}.warn{background:#3a2a12;border:1px solid #8a6a2a;border-radius:12px;padding:12px 14px;line-height:1.65;font-size:14px}
+footer{color:var(--mut);font-size:12.5px;line-height:1.7;border-top:1px solid var(--line);padding-top:14px;margin-top:24px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>🧠 內隱聯結測驗 IAT</h1>
+<div class="sub">IAT Bias Measure — 經典「花／昆蟲 × 好／壞」版本（Greenwald, McGhee &amp; Schwartz, 1998）。把中央詞彙盡快分類到左右兩側類別：當配對與你的聯結一致（如「花＋好」同側）時反應較快。完整 7 區塊流程，結果以改良版 <b>D 分數</b>（Greenwald et al., 2003）量化。</div>
+</header>
+
+<div class="warn">⚠️ <b>重要：</b>本測驗結果<b>僅供教學</b>，<b>非診斷</b>工具。單次 IAT 分數受情境、練習、詞彙熟悉度與裝置延遲影響很大，不能用來判斷一個人是否「有偏見」，也不具臨床或人事決策效度。</div>
+
+<section class="card">
+<div class="row">
+<label>版本 <select id="modeSel"><option value="short" selected>教學短版（約 2 分鐘）</option><option value="full">完整版 180 題</option></select></label>
+<label>配對順序 <select id="orderSel"><option value="compat">相容配對先（花＋好）</option><option value="incompat">不相容配對先（花＋壞）</option></select></label>
+<button class="primary" id="startBtn">▶ 開始測驗</button>
+<button id="simBtn">🤖 模擬參與者</button>
+<span class="note" id="progText">鍵盤：E = 左，I = 右；或點按按鈕。答錯會出現 ✗。</span>
+</div>
+<div class="bar" style="margin:12px 0"><i id="progBar"></i></div>
+<div class="stage">
+<div class="labels"><div class="l" id="leftLabel">左類別</div><div class="r" id="rightLabel">右類別</div></div>
+<div id="stim">準備好了嗎？</div><div id="feedback"></div>
+<div class="note" id="blockInfo"></div>
+</div>
+<div class="resp">
+<button id="btnLeft">⬅ 左<small>鍵 E</small></button>
+<button id="btnRight">右 ➡<small>鍵 I</small></button>
+</div>
+</section>
+
+<section class="card">
+<h2>📊 D 分數結果（Greenwald et al., 2003 改良演算法）</h2>
+<div class="stat" id="summary"><div><b>—</b><span>完成測驗或模擬後顯示</span></div></div>
+<p class="note" id="interpret"></p>
+<div style="overflow-x:auto"><table id="blockTable">
+<thead><tr><th>區塊</th><th>配對</th><th>n</th><th>錯誤率</th><th>平均 RT</th><th>懲罰後平均 RT</th></tr></thead>
+<tbody><tr><td colspan="6" style="text-align:left;color:var(--mut)">尚無資料</td></tr></tbody></table></div>
+<p class="note">計分步驟：① 刪除 RT &gt; 10,000 ms 的試驗；② 若 &gt;10% 試驗 RT &lt; 300 ms，標記為過快反應、結果不可靠；③ 區塊 3+6 與 4+7 分別計算合併標準差（pooled SD）；④ 錯誤試驗 RT 以該區塊正確平均 + 600 ms 取代；⑤ D<sub>練習</sub> =（不相容 − 相容）/ SD<sub>3,6</sub>，D<sub>測驗</sub> 同理，D 為兩者平均。正值表示「花＋好／昆蟲＋壞」配對較快。</p>
+<canvas id="rtCanvas" width="960" height="230"></canvas>
+</section>
+
+<section class="card">
+<h2>🧪 模擬參數探索</h2>
+<p class="note">模擬參與者在不相容區塊的 RT 額外增加「聯結強度」毫秒、錯誤率也上升；觀察 D 分數如何隨之變化，以及配對順序（對抗平衡）如何影響符號判讀。</p>
+<div class="row">
+<label>聯結強度 <input type="range" id="biasRange" min="-150" max="250" step="10" value="90"> <b id="biasVal">90</b> ms</label>
+<button id="exploreBtn">以此強度模擬完整版</button>
+</div>
+</section>
+
+<footer>
+免責聲明：本網站為非營利教育用途，IAT 結果僅供教學與自我探索，<b>非診斷</b>、非醫療或心理評估建議，不得作為臨床、人事或任何決策依據。所有資料僅在本機瀏覽器處理，不會上傳。
+</footer>
+</div>
+<script>
+"use strict";
+function mulberry32(seed){var a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){var u=0,v=0;while(u===0)u=rng();while(v===0)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function mean(xs){return xs.length?xs.reduce(function(a,b){return a+b;},0)/xs.length:NaN;}
+function variance(xs){if(xs.length<2)return 0;var m=mean(xs);return xs.reduce(function(a,b){return a+(b-m)*(b-m);},0)/(xs.length-1);}
+function sd(xs){return Math.sqrt(variance(xs));}
+function exGaussian(rng,mu,sigma,tau){return mu+sigma*gauss(rng)+(-tau*Math.log(1-rng()));}
+function shuffle(arr,rng){for(var i=arr.length-1;i>0;i--){var j=Math.floor(rng()*(i+1)),t=arr[i];arr[i]=arr[j];arr[j]=t;}return arr;}
+
+/* ---------- categories & stimuli ---------- */
+var CATEGORIES={
+  flower:{label:"花",words:["玫瑰","鬱金香","雛菊","水仙","蘭花","櫻花","向日葵","百合"]},
+  insect:{label:"昆蟲",words:["蟑螂","蚊子","蒼蠅","螞蟻","蜘蛛","蜜蜂","蝗蟲","臭蟲"]},
+  pleasant:{label:"好",words:["快樂","愛","和平","美妙","喜悅","歡笑","幸福","榮耀"]},
+  unpleasant:{label:"壞",words:["痛苦","仇恨","悲傷","可怕","噁心","失敗","骯髒","邪惡"]}
+};
+/* Compatible pairing: flower+pleasant / insect+unpleasant.
+   Block plan follows the standard 7-block IAT; counterbalancing swaps
+   which combined pairing comes first (blocks 3-4 vs 6-7). */
+function blockPlan(compatibleFirst,counts){
+  counts=counts||[20,20,20,40,20,20,40];
+  var first=compatibleFirst?"compatible":"incompatible";
+  var second=compatibleFirst?"incompatible":"compatible";
+  function combined(pairing){
+    return pairing==="compatible"
+      ?{left:["flower","pleasant"],right:["insect","unpleasant"],pairing:pairing}
+      :{left:["flower","unpleasant"],right:["insect","pleasant"],pairing:pairing};
+  }
+  var plan=[
+    {block:1,kind:"target",left:["flower"],right:["insect"],pairing:null},
+    {block:2,kind:"attribute",left:["pleasant"],right:["unpleasant"],pairing:null},
+    Object.assign({block:3,kind:"combined-practice"},combined(first)),
+    Object.assign({block:4,kind:"combined-test"},combined(first)),
+    {block:5,kind:"target-reversed",left:["insect"],right:["flower"],pairing:null},
+    Object.assign({block:6,kind:"combined-practice"},compatibleFirst
+      ?{left:["insect","pleasant"],right:["flower","unpleasant"],pairing:second}
+      :{left:["insect","unpleasant"],right:["flower","pleasant"],pairing:second}),
+    Object.assign({block:7,kind:"combined-test"},compatibleFirst
+      ?{left:["insect","pleasant"],right:["flower","unpleasant"],pairing:second}
+      :{left:["insect","unpleasant"],right:["flower","pleasant"],pairing:second})
+  ];
+  plan.forEach(function(b,i){b.count=counts[i];});
+  return plan;
+}
+function sideLabel(cats){return cats.map(function(c){return CATEGORIES[c].label;}).join(" 或 ");}
+function makeBlockTrials(blockDef,rng){
+  var trials=[],sides=[["left",blockDef.left],["right",blockDef.right]];
+  /* balance left/right and categories as evenly as possible */
+  var bag=[];
+  sides.forEach(function(pair){
+    pair[1].forEach(function(cat){bag.push({side:pair[0],category:cat});});
+  });
+  var seq=[];
+  while(seq.length<blockDef.count)seq=seq.concat(shuffle(bag.slice(),rng));
+  seq=seq.slice(0,blockDef.count);
+  /* avoid >3 same-side in a row by simple repair swaps */
+  for(var i=3;i<seq.length;i++){
+    if(seq[i].side===seq[i-1].side&&seq[i].side===seq[i-2].side&&seq[i].side===seq[i-3].side){
+      for(var j=i+1;j<seq.length;j++){if(seq[j].side!==seq[i].side){var t=seq[i];seq[i]=seq[j];seq[j]=t;break;}}
+    }
+  }
+  var lastWord="";
+  seq.forEach(function(item){
+    var words=CATEGORIES[item.category].words,word;
+    do{word=words[Math.floor(rng()*words.length)];}while(word===lastWord);
+    lastWord=word;
+    trials.push({block:blockDef.block,kind:blockDef.kind,pairing:blockDef.pairing,
+      word:word,category:item.category,correctAnswer:item.side,
+      leftLabel:sideLabel(blockDef.left),rightLabel:sideLabel(blockDef.right)});
+  });
+  return trials;
+}
+function makeTest(compatibleFirst,mode,seed){
+  var counts=mode==="full"?[20,20,20,40,20,20,40]:[10,10,12,20,12,12,20];
+  var rng=mulberry32(seed==null?1123:seed);
+  var plan=blockPlan(compatibleFirst,counts),trials=[];
+  plan.forEach(function(b){trials=trials.concat(makeBlockTrials(b,rng));});
+  return {plan:plan,trials:trials,compatibleFirst:compatibleFirst};
+}
+
+/* ---------- D-score (Greenwald, Nosek & Banaji 2003, improved) ---------- */
+function computeDScore(trials,compatibleFirst){
+  var all=trials.filter(function(t){return t.block>=3;});
+  var fast=all.filter(function(t){return t.rt<300;}).length;
+  var tooFast=all.length>0&&(fast/all.length)>0.10;
+  var usable=trials.filter(function(t){return t.rt<=10000;});
+  var deleted=trials.length-usable.length;
+  function blockTrials(b){return usable.filter(function(t){return t.block===b;});}
+  function penalizedMean(b){
+    var ts=blockTrials(b),corr=ts.filter(function(t){return t.correct;});
+    if(!ts.length||!corr.length)return NaN;
+    var cm=mean(corr.map(function(t){return t.rt;}));
+    return mean(ts.map(function(t){return t.correct?t.rt:cm+600;}));
+  }
+  function pooledSD(b1,b2){
+    var rts=blockTrials(b1).concat(blockTrials(b2)).map(function(t){return t.rt;});
+    return sd(rts);
+  }
+  var m={};[3,4,6,7].forEach(function(b){m[b]=penalizedMean(b);});
+  var sd36=pooledSD(3,6),sd47=pooledSD(4,7);
+  /* blocks 3/4 carry the first pairing, 6/7 the second; D is always
+     (incompatible - compatible), so sign flips with counterbalancing */
+  var sign=compatibleFirst?1:-1;
+  var dPractice=sign*(m[6]-m[3])/sd36;
+  var dTest=sign*(m[7]-m[4])/sd47;
+  var d=(dPractice+dTest)/2;
+  var blockStats={};
+  [1,2,3,4,5,6,7].forEach(function(b){
+    var ts=blockTrials(b);
+    blockStats[b]={n:ts.length,
+      errorRate:ts.length?ts.filter(function(t){return !t.correct;}).length/ts.length:NaN,
+      meanRt:ts.length?mean(ts.map(function(t){return t.rt;})):NaN,
+      penalizedMean:(b>=3&&b!==5)?m[b]:NaN,
+      pairing:ts.length?ts[0].pairing:null};
+  });
+  return {D:d,dPractice:dPractice,dTest:dTest,means:m,sd36:sd36,sd47:sd47,
+          deleted:deleted,tooFast:tooFast,fastFraction:all.length?fast/all.length:0,
+          blockStats:blockStats};
+}
+function interpretD(d){
+  var a=Math.abs(d),mag=a<0.15?"幾乎無":a<0.35?"輕微":a<0.65?"中等":"強烈";
+  var dir=d>0?"偏好「花＋好／昆蟲＋壞」配對（即花與正向、昆蟲與負向聯結較強）":
+          d<0?"偏好「花＋壞／昆蟲＋好」配對（即昆蟲與正向、花與負向聯結較強）":"無方向性差異";
+  return {magnitude:mag,direction:dir,
+    text:"D = "+(isFinite(d)?d.toFixed(2):"—")+"（"+mag+"效應量）— "+dir+"。僅供教學，非診斷。"};
+}
+
+/* ---------- simulated participant ---------- */
+function simulateParticipant(seed,params){
+  params=params||{};
+  var bias=params.bias==null?90:params.bias;                 /* ms added to incompatible */
+  var compatibleFirst=params.compatibleFirst!==false;
+  var mode=params.mode||"full";
+  var rng=mulberry32(seed==null?3141:seed);
+  var test=makeTest(compatibleFirst,mode,(seed==null?3141:seed)+5);
+  var trials=test.trials.map(function(t){
+    var mu=560,errP=0.04;
+    if(t.kind.indexOf("combined")===0){
+      if(t.pairing==="incompatible"){mu+=bias;errP+=Math.max(0,bias)/900;}
+      else{mu-=bias*0.25;}
+    }
+    if(t.block===5)mu+=70; /* reversed target relearning */
+    var rt=Math.max(240,exGaussian(rng,mu,85,150));
+    var correct=rng()>=errP;
+    if(!correct)rt=Math.max(240,rt-40);
+    return Object.assign({},t,{rt:rt,correct:correct,
+      response:correct?t.correctAnswer:(t.correctAnswer==="left"?"right":"left")});
+  });
+  return {trials:trials,compatibleFirst:compatibleFirst};
+}
+
+/* ---------- UI ---------- */
+var state={trials:[],idx:0,results:[],onset:0,running:false,awaiting:false,compatibleFirst:true};
+function $(id){return document.getElementById(id);}
+function beep(ok){try{var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;var ctx=beep.ctx||(beep.ctx=new AC());var o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=ok?880:220;g.gain.value=0.04;o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+0.08);}catch(e){}}
+function ctx2d(id){try{var c=$(id);if(!c||!c.getContext)return null;return c.getContext("2d");}catch(e){return null;}}
+function fmt(x,d){return isFinite(x)?x.toFixed(d==null?0:d):"—";}
+var BLOCK_NAMES={1:"目標練習",2:"屬性練習",3:"組合練習",4:"組合測驗",5:"目標反轉練習",6:"組合練習（反轉）",7:"組合測驗（反轉）"};
+function drawBars(trials,res){
+  var g=ctx2d("rtCanvas");if(!g)return;var W=g.canvas.width,H=g.canvas.height;g.clearRect(0,0,W,H);
+  var blocks=[3,4,6,7],vals=blocks.map(function(b){return res.means[b];}).filter(isFinite);
+  if(!vals.length){g.fillStyle="#b3a6d6";g.fillText("尚無資料",16,24);return;}
+  var hi=Math.max.apply(null,vals)*1.2;
+  blocks.forEach(function(b,i){
+    var s=res.blockStats[b],v=res.means[b];
+    var x=70+i*(W-140)/4,w=(W-140)/4-36,h=(H-70)*v/hi;
+    g.fillStyle=s.pairing==="compatible"?"#4ade80":"#f87171";
+    g.fillRect(x,H-44-h,w,h);
+    g.fillStyle="#f1ecfb";g.fillText("區塊 "+b,x,H-26);
+    g.fillText((s.pairing==="compatible"?"相容":"不相容")+" "+fmt(v)+" ms",x,H-52-h);
+  });
+  g.fillStyle="#b3a6d6";g.fillText("懲罰後平均 RT（錯誤 = 正確平均 + 600 ms）",70,20);
+}
+function renderResults(trials,compatibleFirst){
+  var res=computeDScore(trials,compatibleFirst),interp=interpretD(res.D);
+  $("summary").innerHTML=
+    "<div><b>"+fmt(res.D,2)+"</b><span>D 分數（效應量）</span></div>"+
+    "<div><b>"+fmt(res.dPractice,2)+"</b><span>D 練習區塊 (3 vs 6)</span></div>"+
+    "<div><b>"+fmt(res.dTest,2)+"</b><span>D 測驗區塊 (4 vs 7)</span></div>"+
+    "<div><b>"+interp.magnitude+"</b><span>效應量級距（教學參考）</span></div>"+
+    (res.tooFast?"<div><b>⚠️</b><span>&gt;10% 反應 &lt;300 ms，結果不可靠</span></div>":"");
+  $("interpret").textContent=interp.text;
+  $("blockTable").querySelector("tbody").innerHTML=[1,2,3,4,5,6,7].map(function(b){
+    var s=res.blockStats[b];
+    return "<tr><td>"+b+" "+BLOCK_NAMES[b]+"</td><td>"+
+      (s.pairing?(s.pairing==="compatible"?"相容":"不相容"):"—")+"</td><td>"+s.n+"</td><td>"+
+      fmt(s.errorRate*100,1)+"%</td><td>"+fmt(s.meanRt)+"</td><td>"+fmt(s.penalizedMean)+"</td></tr>";
+  }).join("");
+  drawBars(trials,res);
+  return res;
+}
+function nextTrial(){
+  if(state.idx>=state.trials.length){finish();return;}
+  var t=state.trials[state.idx];
+  $("leftLabel").textContent=t.leftLabel;$("rightLabel").textContent=t.rightLabel;
+  $("feedback").textContent="";$("stim").textContent="";
+  $("blockInfo").textContent="區塊 "+t.block+"／7 · "+BLOCK_NAMES[t.block]+" · 第 "+(state.idx+1)+" / "+state.trials.length+" 題";
+  $("progText").textContent="把詞彙分類到左右類別（E = 左，I = 右），盡快且正確。";
+  $("progBar").style.width=(100*state.idx/state.trials.length)+"%";
+  setTimeout(function(){
+    $("stim").textContent=t.word;state.onset=performance.now();state.awaiting=true;
+  },380);
+}
+function respond(side){
+  if(!state.running||!state.awaiting)return;state.awaiting=false;
+  var t=state.trials[state.idx],rt=performance.now()-state.onset;
+  var correct=side===t.correctAnswer;
+  state.results.push(Object.assign({},t,{rt:rt,correct:correct,response:side}));
+  var fb=$("feedback");fb.textContent=correct?"":"✗";fb.style.color="var(--bad)";beep(correct);
+  state.idx++;setTimeout(nextTrial,correct?220:520);
+}
+function finish(){
+  state.running=false;$("progBar").style.width="100%";
+  $("stim").textContent="完成！";$("blockInfo").textContent="";
+  $("progText").textContent="測驗完成，共 "+state.results.length+" 題。結果如下（僅供教學）。";
+  renderResults(state.results,state.compatibleFirst);
+}
+function runSim(params){
+  var sim=simulateParticipant(Date.now()%100000,params);
+  state.results=sim.trials;state.compatibleFirst=sim.compatibleFirst;
+  $("progBar").style.width="100%";
+  $("progText").textContent="已生成模擬參與者資料（"+sim.trials.length+" 題）。";
+  renderResults(sim.trials,sim.compatibleFirst);
+}
+function init(){
+  $("startBtn").addEventListener("click",function(){
+    state.compatibleFirst=$("orderSel").value==="compat";
+    var test=makeTest(state.compatibleFirst,$("modeSel").value,Date.now()%100000);
+    state.trials=test.trials;state.idx=0;state.results=[];state.running=true;nextTrial();
+  });
+  $("simBtn").addEventListener("click",function(){
+    runSim({bias:90,compatibleFirst:$("orderSel").value==="compat",mode:$("modeSel").value});
+  });
+  $("exploreBtn").addEventListener("click",function(){
+    runSim({bias:parseFloat($("biasRange").value),compatibleFirst:$("orderSel").value==="compat",mode:"full"});
+  });
+  $("biasRange").addEventListener("input",function(){$("biasVal").textContent=this.value;});
+  $("btnLeft").addEventListener("click",function(){respond("left");});
+  $("btnRight").addEventListener("click",function(){respond("right");});
+  document.addEventListener("keydown",function(e){
+    var k=e.key.toLowerCase();
+    if(k==="e")respond("left");else if(k==="i")respond("right");
+  });
+}
+if(document.getElementById("startBtn"))init();else document.addEventListener("DOMContentLoaded",init);
+
+window.__app={CATEGORIES:CATEGORIES,blockPlan:blockPlan,makeTest:makeTest,
+  makeBlockTrials:makeBlockTrials,computeDScore:computeDScore,interpretD:interpretD,
+  simulateParticipant:simulateParticipant,renderResults:renderResults,
+  mean:mean,sd:sd,state:state};
+</script>
+</body>
+</html>
